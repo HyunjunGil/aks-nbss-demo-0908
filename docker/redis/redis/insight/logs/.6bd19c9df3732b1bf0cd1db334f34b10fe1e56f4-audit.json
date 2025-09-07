@@ -1,0 +1,26 @@
+{
+    "keepSettings": {
+        "type": 1,
+        "amount": 7
+    },
+    "auditFilename": "/data/logs/.6bd19c9df3732b1bf0cd1db334f34b10fe1e56f4-audit.json",
+    "hashType": "sha256",
+    "extension": "",
+    "files": [
+        {
+            "date": 1755611431445,
+            "name": "/data/logs/redisinsight-2025-08-19.log.0",
+            "hash": "af20fefe6253eb494788d5b9bbac8af425b119d2689069379003aab2def2da63"
+        },
+        {
+            "date": 1755951261976,
+            "name": "/data/logs/redisinsight-2025-08-23.log.0",
+            "hash": "741b87be6b7c0ef29624e65d95fe45c62e5c34dae036fe024fc658ce0d6b5992"
+        },
+        {
+            "date": 1756008517685,
+            "name": "/data/logs/redisinsight-2025-08-24.log.0",
+            "hash": "8bd46cb497a634d08e2519acf53d6c94542f6921204672b827c2ce1279e04066"
+        }
+    ]
+}

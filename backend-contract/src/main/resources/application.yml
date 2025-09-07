@@ -1,0 +1,89 @@
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: ${SERVER_SERVLET_CONTEXT_PATH:/contract}
+
+spring:
+  application:
+    name: ${SPRING_APPLICATION_NAME:contract-service}
+  
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/mininbss4}
+    username: ${SPRING_DATASOURCE_USERNAME:usr4}
+    password: ${SPRING_DATASOURCE_PASSWORD:new1234!}
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:none}
+    properties:
+      hibernate:
+        dialect: ${SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
+        format_sql: ${SPRING_JPA_PROPERTIES_HIBERNATE_FORMAT_SQL:true}
+        show_sql: ${SPRING_JPA_PROPERTIES_HIBERNATE_SHOW_SQL:false}
+    show-sql: ${SPRING_JPA_SHOW_SQL:false}
+  
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    security:
+      protocol: ${SPRING_KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+    sasl:
+      mechanism: ${SPRING_KAFKA_SASL_MECHANISM:PLAIN}
+      jaas:
+        config: ${SPRING_KAFKA_SASL_JAAS_CONFIG:}
+    consumer:
+      group-id: ${SPRING_KAFKA_CONSUMER_GROUP_ID:contract-service-group}
+      auto-offset-reset: ${SPRING_KAFKA_CONSUMER_AUTO_OFFSET_RESET:latest}
+      key-deserializer: ${SPRING_KAFKA_CONSUMER_KEY_DESERIALIZER:org.apache.kafka.common.serialization.StringDeserializer}
+      value-deserializer: ${SPRING_KAFKA_CONSUMER_VALUE_DESERIALIZER:org.springframework.kafka.support.serializer.JsonDeserializer}
+      properties:
+        spring.json.trusted.packages: ${SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_TRUSTED_PACKAGES:*}
+        spring.json.type.mapping: ${SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_TYPE_MAPPING:orderEvent:com.kt.mininbss.contract.order.payload.OrderEventPayload}
+        spring.json.use.type.headers: ${SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_USE_TYPE_HEADERS:false}
+        spring.json.value.default.type: ${SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_VALUE_DEFAULT_TYPE:com.kt.mininbss.contract.order.payload.OrderEventPayload}
+    producer:
+      key-serializer: ${SPRING_KAFKA_PRODUCER_KEY_SERIALIZER:org.apache.kafka.common.serialization.StringSerializer}
+      value-serializer: ${SPRING_KAFKA_PRODUCER_VALUE_SERIALIZER:org.springframework.kafka.support.serializer.JsonSerializer}
+
+springdoc:
+  swagger-ui:
+    path: ${SPRINGDOC_SWAGGER_UI_PATH:/swagger-ui.html}
+    operations-sorter: ${SPRINGDOC_SWAGGER_UI_OPERATIONS_SORTER:method}
+  api-docs:
+    path: ${SPRINGDOC_API_DOCS_PATH:/v3/api-docs}
+  default-consumes-media-type: ${SPRINGDOC_DEFAULT_CONSUMES_MEDIA_TYPE:application/json}
+  default-produces-media-type: ${SPRINGDOC_DEFAULT_PRODUCES_MEDIA_TYPE:application/json}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info}
+  endpoint:
+    health:
+      show-details: ${MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS:always}
+      probes:
+        enabled: ${MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED:true}
+  health:
+    kafka:
+      enabled: ${MANAGEMENT_HEALTH_KAFKA_ENABLED:false}
+
+# Keycloak 인증 설정 (토글 가능)
+auth:
+  enabled: ${AUTH_ENABLED:false}  # 기본값: false (비활성)
+  issuer-uri: ${AUTH_ISSUER_URI:http://localhost:8090/realms/mininbss}
+  jwk-set-uri: ${AUTH_JWK_SET_URI:http://localhost:8090/realms/mininbss/protocol/openid-connect/certs}
+
+# Kafka 토픽 설정
+kafka:
+  topics:
+    orders: ${KAFKA_TOPICS_ORDERS:mininbss-orders-topic}
+
+# 로깅 설정
+logging:
+  config: classpath:log4j2-spring.xml
+  level:
+    com.kt.mininbss.contract: ${LOGGING_LEVEL_COM_KT_MININBSS_CONTRACT:DEBUG}
+    org.springframework.security: ${LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY:DEBUG}
+    org.springframework.web: ${LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB:DEBUG}
+    org.springframework.kafka: ${LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_KAFKA:DEBUG}

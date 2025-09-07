@@ -1,0 +1,254 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-customer
+  namespace: mini-nbss
+  labels:
+    app: backend-customer
+    app.kubernetes.io/name: backend-customer
+    app.kubernetes.io/component: microservice
+    app.kubernetes.io/part-of: mini-nbss-platform
+    app.kubernetes.io/managed-by: kubectl
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 1  # Educational purpose - minimal resources
+  selector:
+    matchLabels:
+      app: backend-customer
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: backend-customer
+        app.kubernetes.io/name: backend-customer
+        app.kubernetes.io/component: microservice
+        app.kubernetes.io/part-of: mini-nbss-platform
+        app.kubernetes.io/version: "1.0.0"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/customer/actuator/prometheus"
+    spec:
+      serviceAccountName: backend-customer
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      containers:
+      - name: backend-customer
+        image: acraz01sbox144.azurecr.io/backend-customer:latest
+        imagePullPolicy: Always
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        # Environment variables from ConfigMap
+        - name: SERVER_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SERVER_PORT
+        - name: SERVER_SERVLET_CONTEXT_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SERVER_SERVLET_CONTEXT_PATH
+        - name: SPRING_APPLICATION_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRING_APPLICATION_NAME
+        - name: SPRING_DATASOURCE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRING_DATASOURCE_URL
+        - name: SPRING_DATASOURCE_DRIVER_CLASS_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRING_DATASOURCE_DRIVER_CLASS_NAME
+        - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRING_JPA_HIBERNATE_DDL_AUTO
+        - name: SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT
+        - name: SPRING_JPA_PROPERTIES_HIBERNATE_FORMAT_SQL
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRING_JPA_PROPERTIES_HIBERNATE_FORMAT_SQL
+        - name: SPRING_JPA_PROPERTIES_HIBERNATE_SHOW_SQL
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRING_JPA_PROPERTIES_HIBERNATE_SHOW_SQL
+        - name: SPRING_JPA_SHOW_SQL
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRING_JPA_SHOW_SQL
+        - name: AUTH_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: AUTH_ENABLED
+        - name: AUTH_ISSUER_URI
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: AUTH_ISSUER_URI
+        - name: AUTH_JWK_SET_URI
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: AUTH_JWK_SET_URI
+        - name: SPRINGDOC_SWAGGER_UI_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRINGDOC_SWAGGER_UI_PATH
+        - name: SPRINGDOC_SWAGGER_UI_OPERATIONS_SORTER
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRINGDOC_SWAGGER_UI_OPERATIONS_SORTER
+        - name: SPRINGDOC_API_DOCS_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRINGDOC_API_DOCS_PATH
+        - name: SPRINGDOC_DEFAULT_CONSUMES_MEDIA_TYPE
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRINGDOC_DEFAULT_CONSUMES_MEDIA_TYPE
+        - name: SPRINGDOC_DEFAULT_PRODUCES_MEDIA_TYPE
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: SPRINGDOC_DEFAULT_PRODUCES_MEDIA_TYPE
+        - name: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+        - name: MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS
+        - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+        - name: LOGGING_LEVEL_COM_KT_MININBSS_CUSTOMER
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: LOGGING_LEVEL_COM_KT_MININBSS_CUSTOMER
+        - name: LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY
+        - name: LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB
+        - name: JAVA_OPTS
+          valueFrom:
+            configMapKeyRef:
+              name: backend-customer-config
+              key: JAVA_OPTS
+        # Environment variables from Secret
+        - name: SPRING_DATASOURCE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: backend-customer-secret
+              key: SPRING_DATASOURCE_USERNAME
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: backend-customer-secret
+              key: SPRING_DATASOURCE_PASSWORD
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        # Separated health probes for production-ready deployment
+        livenessProbe:
+          httpGet:
+            path: /customer/actuator/health/liveness
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 90
+          periodSeconds: 30
+          timeoutSeconds: 10
+          successThreshold: 1
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /customer/actuator/health/readiness
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 45
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 3
+        startupProbe:
+          httpGet:
+            path: /customer/actuator/health/liveness
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 12  # 2 minutes total
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 1001
+          runAsGroup: 1001
+          readOnlyRootFilesystem: false  # Spring Boot needs write access for temp files
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp-volume
+          mountPath: /tmp
+        - name: logs-volume
+          mountPath: /app/logs
+      volumes:
+      - name: tmp-volume
+        emptyDir: {}
+      - name: logs-volume
+        emptyDir: {}
+      imagePullSecrets:
+      - name: acr-secret
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst
+      dnsConfig:
+        options:
+        - name: ndots
+          value: "2"
+        - name: edns0

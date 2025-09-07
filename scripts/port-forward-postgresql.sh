@@ -1,0 +1,1 @@
+kubectl port-forward --namespace mini-nbss-postgresql svc/postgresql 15432:5432

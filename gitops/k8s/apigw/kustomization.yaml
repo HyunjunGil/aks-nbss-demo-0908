@@ -1,0 +1,39 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: apigw-kustomization
+  namespace: mini-nbss
+  annotations:
+    description: "Kustomization for API Gateway deployment"
+
+# Resources to be applied
+resources:
+- namespace.yaml
+- serviceaccount.yaml
+- configmap.yaml
+- deployment.yaml
+- service.yaml
+- ingress.yaml
+
+# Common labels applied to all resources
+commonLabels:
+  app.kubernetes.io/managed-by: kustomize
+  environment: educational
+
+# Namespace for all resources
+namespace: mini-nbss
+
+# Images to be updated (for CI/CD integration)
+images:
+- name: acraz01sbox144.azurecr.io/apigw
+  newTag: latest
+
+# Resource naming
+namePrefix: ""
+nameSuffix: ""
+
+# Replicas (can be overridden per environment)
+replicas:
+- name: apigw
+  count: 1

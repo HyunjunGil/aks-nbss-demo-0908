@@ -1,0 +1,253 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apigw
+  namespace: mini-nbss
+  labels:
+    app: apigw
+    app.kubernetes.io/name: apigw
+    app.kubernetes.io/component: api-gateway
+    app.kubernetes.io/part-of: mini-nbss-platform
+    app.kubernetes.io/managed-by: kubectl
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 1  # Educational purpose - minimal resources
+  selector:
+    matchLabels:
+      app: apigw
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: apigw
+        app.kubernetes.io/name: apigw
+        app.kubernetes.io/component: api-gateway
+        app.kubernetes.io/part-of: mini-nbss-platform
+        app.kubernetes.io/version: "1.0.0"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/actuator/prometheus"
+    spec:
+      serviceAccountName: apigw
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      containers:
+      - name: apigw
+        image: acraz01sbox144.azurecr.io/apigw:latest
+        imagePullPolicy: Always
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        # Environment variables from ConfigMap
+        - name: SERVER_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SERVER_PORT
+        - name: SPRING_APPLICATION_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_APPLICATION_NAME
+        - name: SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_0_ID
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_0_ID
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_0_URI
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_0_URI
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_0_PREDICATES_0
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_0_PREDICATES_0
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_1_ID
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_1_ID
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_1_URI
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_1_URI
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_1_PREDICATES_0
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_1_PREDICATES_0
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_2_ID
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_2_ID
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_2_URI
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_2_URI
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_2_PREDICATES_0
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_2_PREDICATES_0
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_3_ID
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_3_ID
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_3_URI
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_3_URI
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_3_PREDICATES_0
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_3_PREDICATES_0
+        - name: AUTH_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: AUTH_ENABLED
+        - name: AUTH_ISSUER_URI
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: AUTH_ISSUER_URI
+        - name: AUTH_JWK_SET_URI
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: AUTH_JWK_SET_URI
+        - name: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+        - name: MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS
+        - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+        - name: MANAGEMENT_ENDPOINT_GATEWAY_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: MANAGEMENT_ENDPOINT_GATEWAY_ENABLED
+        - name: LOGGING_LEVEL_COM_KT_MININBSS_APIGW
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: LOGGING_LEVEL_COM_KT_MININBSS_APIGW
+        - name: LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_CLOUD_GATEWAY
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_CLOUD_GATEWAY
+        - name: LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY
+        - name: LOGGING_LEVEL_REACTOR_NETTY
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: LOGGING_LEVEL_REACTOR_NETTY
+        - name: JAVA_OPTS
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: JAVA_OPTS
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        # Gateway-specific health probes with longer initialization time
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 60  # Gateway needs time to initialize routes
+          periodSeconds: 30
+          timeoutSeconds: 10
+          successThreshold: 1
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 30  # Gateway readiness check
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 3
+        startupProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 20
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 18  # 3 minutes total for gateway startup
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 1001
+          runAsGroup: 1001
+          readOnlyRootFilesystem: false  # Spring Boot needs write access for temp files
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp-volume
+          mountPath: /tmp
+        - name: logs-volume
+          mountPath: /app/logs
+      volumes:
+      - name: tmp-volume
+        emptyDir: {}
+      - name: logs-volume
+        emptyDir: {}
+      imagePullSecrets:
+      - name: acr-secret
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst
+      dnsConfig:
+        options:
+        - name: ndots
+          value: "2"
+        - name: edns0

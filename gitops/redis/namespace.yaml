@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mini-nbss-redis
+  labels:
+    name: mini-nbss-redis
+    app.kubernetes.io/name: mini-nbss-redis
+    app.kubernetes.io/component: redis
+    app.kubernetes.io/part-of: mini-nbss

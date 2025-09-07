@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-order
+  namespace: mini-nbss
+  labels:
+    app: backend-order
+    app.kubernetes.io/name: backend-order
+    app.kubernetes.io/component: service
+    app.kubernetes.io/part-of: mini-nbss-platform
+    app.kubernetes.io/managed-by: kubectl
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  type: ClusterIP
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+    protocol: TCP
+  selector:
+    app: backend-order
+  sessionAffinity: None

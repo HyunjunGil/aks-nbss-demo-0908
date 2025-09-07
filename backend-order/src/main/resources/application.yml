@@ -1,0 +1,92 @@
+server:
+  port: 8083
+  servlet:
+    context-path: /order
+
+spring:
+  application:
+    name: order-service
+  
+  datasource:
+    url: jdbc:mysql://localhost:3306/mininbss3?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul
+    username: usr3
+    password: new1234!
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+        format_sql: true
+        show_sql: false
+    show-sql: false
+
+  kafka:
+    bootstrap-servers: localhost:29092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.trusted.packages: "*"
+    consumer:
+      group-id: order-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${auth.issuer-uri:http://localhost:8090/realms/mininbss}
+          jwk-set-uri: ${auth.jwk-set-uri:http://localhost:8090/realms/mininbss/protocol/openid-connect/certs}
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+    default-property-inclusion: non_null
+
+# Swagger/OpenAPI 설정
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+  default-consumes-media-type: application/json
+  default-produces-media-type: application/json
+
+# Actuator 설정
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+# 인증 설정
+auth:
+  enabled: false  # 기본값: false (인증 비활성화)
+  issuer-uri: http://localhost:8090/realms/mininbss
+  jwk-set-uri: http://localhost:8090/realms/mininbss/protocol/openid-connect/certs
+
+# Kafka 토픽 설정
+kafka:
+  topic:
+    orders: mininbss-orders-topic
+
+# 로깅 설정
+logging:
+  level:
+    com.kt.mininbss.order: DEBUG
+    org.springframework.security: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.kafka: DEBUG

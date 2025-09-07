@@ -1,0 +1,63 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: apigw
+  
+  # Spring Cloud 호환성 검사 비활성화 (Spring Boot 3.3.0 + Spring Cloud 2023.0.0 호환성 문제 해결)
+  cloud:
+    compatibility-verifier:
+      enabled: false
+    
+    gateway:
+      routes:
+        - id: customer-route
+          uri: http://localhost:8081
+          predicates:
+            - Path=/customer/**
+          
+        - id: product-route
+          uri: http://localhost:8082
+          predicates:
+            - Path=/product/**
+          
+        - id: order-route
+          uri: http://localhost:8083
+          predicates:
+            - Path=/order/**
+          
+        - id: contract-route
+          uri: http://localhost:8084
+          predicates:
+            - Path=/contract/**
+  
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Keycloak 설정 (auth.enabled=true일 때만 사용)
+          issuer-uri: http://localhost:8090/realms/mininbss
+          jwk-set-uri: http://localhost:8090/realms/mininbss/protocol/openid-connect/certs
+
+# Actuator 설정
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+# 인증 토글 설정
+auth:
+  enabled: false  # 기본값: false (전체 permitAll), true: OAuth2 JWT 인증 활성화
+
+# 로깅 설정
+logging:
+  level:
+    com.kt.mininbss.apigw: DEBUG
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.security: DEBUG
+    reactor.netty: DEBUG

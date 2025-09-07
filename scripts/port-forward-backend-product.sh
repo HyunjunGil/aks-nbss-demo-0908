@@ -1,0 +1,1 @@
+kubectl port-forward -n mini-nbss svc/backend-product 8082:8082

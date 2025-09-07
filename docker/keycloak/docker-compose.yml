@@ -1,0 +1,41 @@
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: keycloak
+    restart: unless-stopped
+    ports:
+      - "8090:8080"         # 호스트:컨테이너
+    environment:
+      TZ: Asia/Seoul
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin1234@
+
+      # --- DB 연결 설정 (PostgreSQL 사용) ---
+      KC_DB: postgres
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: new1234!
+      # 아래 3개로 JDBC URL 자동 구성
+      KC_DB_URL_HOST: postgres
+      KC_DB_URL_PORT: 5432
+      KC_DB_URL_DATABASE: keycloak
+
+      # 선택: 건강 체크/프록시 환경 대응
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY: edge
+      # 호스트네임 강제 필요 시
+      # KC_HOSTNAME: ${KC_HOSTNAME}
+
+    command: >
+      start-dev
+      --http-enabled=true
+      --hostname-strict=false
+      --proxy-headers=xforwarded
+    # 필요 시 테마/프로바이더 마운트
+    # volumes:
+    #   - ./themes:/opt/keycloak/themes:ro
+    networks:
+      - postgres_default
+
+networks:
+  postgres_default:
+    external: true

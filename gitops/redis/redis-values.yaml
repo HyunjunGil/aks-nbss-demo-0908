@@ -1,0 +1,81 @@
+# Redis Helm Chart Values for Educational Use
+# Minimal resource configuration for Azure AKS
+
+# Global settings
+global:
+  storageClass: ""  # Use default storage class
+
+# Redis architecture
+architecture: standalone
+
+# Authentication
+auth:
+  enabled: false  # Disabled for educational purposes
+
+# Master configuration
+master:
+  count: 1
+  
+  # Resource limits - minimal for education
+  resources:
+    limits:
+      cpu: 100m
+      memory: 128Mi
+    requests:
+      cpu: 50m
+      memory: 64Mi
+  
+  # Persistence configuration
+  persistence:
+    enabled: true
+    storageClass: ""  # Use default storage class
+    size: 1Gi
+    accessModes:
+      - ReadWriteOnce
+  
+  # Service configuration
+  service:
+    type: ClusterIP
+    ports:
+      redis: 6379
+
+# Replica configuration (disabled for standalone)
+replica:
+  replicaCount: 0
+
+# Metrics configuration (disabled for minimal setup)
+metrics:
+  enabled: false
+
+# Network Policy (disabled for simplicity)
+networkPolicy:
+  enabled: false
+
+# Pod Security Policy (disabled for simplicity)
+podSecurityPolicy:
+  enabled: false
+
+# Service Account
+serviceAccount:
+  create: true
+  name: ""
+
+# Security Context
+podSecurityContext:
+  enabled: true
+  fsGroup: 1001
+
+containerSecurityContext:
+  enabled: true
+  runAsUser: 1001
+  runAsNonRoot: true
+
+# Sysctls (disabled for minimal setup)
+sysctls:
+  enabled: false
+
+# Common labels
+commonLabels:
+  app.kubernetes.io/part-of: mini-nbss
+  app.kubernetes.io/component: redis
+  environment: development

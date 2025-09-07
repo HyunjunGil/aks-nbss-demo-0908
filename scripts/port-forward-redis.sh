@@ -1,0 +1,1 @@
+kubectl port-forward --namespace mini-nbss-redis svc/mini-nbss-redis-master 16379:6379

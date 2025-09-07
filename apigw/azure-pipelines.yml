@@ -1,0 +1,400 @@
+# =============================================================================
+# Azure DevOps Pipeline for API Gateway CI/CD
+# =============================================================================
+# 목적: Azure AKS에 API Gateway 자동 배포를 위한 완전한 CI/CD 파이프라인
+# 작성자: Mini NBSS Platform Team
+# 버전: 1.0.0
+# =============================================================================
+
+# 파이프라인 트리거 설정
+trigger:
+  branches:
+    include:
+    - main
+    - develop
+  paths:
+    include:
+    - apigw/**
+    - gitops/k8s/apigw/**
+
+# Pull Request 트리거 설정
+pr:
+  branches:
+    include:
+    - main
+    - develop
+  paths:
+    include:
+    - apigw/**
+    - gitops/k8s/apigw/**
+
+# 변수 설정
+variables:
+  # Azure 설정
+  azureSubscription: 'sub-az01-co001501-sbox-poc-144'
+  resourceGroup: 'rg-az01-co001501-sbox-poc-144'
+  acrName: 'acraz01sbox144'
+  aksCluster: 'aks-az01-sbox-poc-144'
+  
+  # 이미지 설정
+  imageName: 'apigw'
+  imageTag: '$(Build.BuildNumber)'
+  dockerfilePath: 'apigw/Dockerfile'
+  
+  # Kubernetes 설정
+  namespace: 'mini-nbss'
+  manifestPath: 'gitops/k8s/apigw'
+  
+  # 빌드 설정
+  vmImageName: 'ubuntu-latest'
+  
+  # Maven 설정
+  mavenPomFile: 'apigw/pom.xml'
+
+# 스테이지 정의
+stages:
+
+# =============================================================================
+# Stage 1: Build and Test
+# =============================================================================
+- stage: BuildAndTest
+  displayName: 'Build and Test'
+  jobs:
+  - job: Build
+    displayName: 'Build API Gateway'
+    pool:
+      vmImage: $(vmImageName)
+    
+    steps:
+    # 소스 체크아웃
+    - checkout: self
+      displayName: 'Checkout source code'
+    
+    # Java 설정
+    - task: JavaToolInstaller@0
+      displayName: 'Setup Java 17'
+      inputs:
+        versionSpec: '17'
+        jdkArchitectureOption: 'x64'
+        jdkSourceOption: 'PreInstalled'
+    
+    # Maven 캐시 설정
+    - task: Cache@2
+      displayName: 'Cache Maven dependencies'
+      inputs:
+        key: 'maven | "$(Agent.OS)" | $(mavenPomFile)'
+        restoreKeys: |
+          maven | "$(Agent.OS)"
+          maven
+        path: $(MAVEN_CACHE_FOLDER)
+      vars:
+        MAVEN_CACHE_FOLDER: $(Pipeline.Workspace)/.m2/repository
+    
+    # Maven 빌드
+    - task: Maven@3
+      displayName: 'Maven clean compile'
+      inputs:
+        mavenPomFile: $(mavenPomFile)
+        goals: 'clean compile'
+        options: '-B -DskipTests'
+        javaHomeOption: 'JDKVersion'
+        jdkVersionOption: '1.17'
+        mavenVersionOption: 'Default'
+        mavenOptions: '-Xmx1024m -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)'
+    
+    # 단위 테스트 실행
+    - task: Maven@3
+      displayName: 'Run unit tests'
+      inputs:
+        mavenPomFile: $(mavenPomFile)
+        goals: 'test'
+        options: '-B'
+        javaHomeOption: 'JDKVersion'
+        jdkVersionOption: '1.17'
+        mavenVersionOption: 'Default'
+        mavenOptions: '-Xmx1024m -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)'
+    
+    # 테스트 결과 발행
+    - task: PublishTestResults@2
+      displayName: 'Publish test results'
+      inputs:
+        testResultsFiles: '**/surefire-reports/TEST-*.xml'
+        testRunTitle: 'API Gateway Unit Tests'
+        failTaskOnFailedTests: true
+      condition: always()
+    
+    # 패키지 빌드
+    - task: Maven@3
+      displayName: 'Maven package'
+      inputs:
+        mavenPomFile: $(mavenPomFile)
+        goals: 'package'
+        options: '-B -DskipTests'
+        javaHomeOption: 'JDKVersion'
+        jdkVersionOption: '1.17'
+        mavenVersionOption: 'Default'
+        mavenOptions: '-Xmx1024m -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)'
+    
+    # 빌드 아티팩트 발행
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish build artifacts'
+      inputs:
+        pathToPublish: 'apigw/target'
+        artifactName: 'apigw-artifacts'
+        publishLocation: 'Container'
+
+# =============================================================================
+# Stage 2: Docker Build and Push
+# =============================================================================
+- stage: DockerBuildPush
+  displayName: 'Docker Build and Push'
+  dependsOn: BuildAndTest
+  condition: succeeded()
+  jobs:
+  - job: DockerBuild
+    displayName: 'Build and Push Docker Image'
+    pool:
+      vmImage: $(vmImageName)
+    
+    steps:
+    # 소스 체크아웃
+    - checkout: self
+      displayName: 'Checkout source code'
+    
+    # 빌드 아티팩트 다운로드
+    - task: DownloadBuildArtifacts@0
+      displayName: 'Download build artifacts'
+      inputs:
+        buildType: 'current'
+        downloadType: 'single'
+        artifactName: 'apigw-artifacts'
+        downloadPath: 'apigw'
+    
+    # Azure CLI 로그인
+    - task: AzureCLI@2
+      displayName: 'Azure CLI Login'
+      inputs:
+        azureSubscription: $(azureSubscription)
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          echo "Logged in to Azure subscription: $(azureSubscription)"
+          az account show
+    
+    # ACR 로그인
+    - task: AzureCLI@2
+      displayName: 'Login to Azure Container Registry'
+      inputs:
+        azureSubscription: $(azureSubscription)
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          az acr login --name $(acrName)
+          echo "Successfully logged in to ACR: $(acrName)"
+    
+    # Docker 이미지 빌드 및 푸시
+    - task: Docker@2
+      displayName: 'Build and push Docker image'
+      inputs:
+        containerRegistry: '$(acrName)'
+        repository: $(imageName)
+        command: 'buildAndPush'
+        Dockerfile: $(dockerfilePath)
+        buildContext: 'apigw'
+        tags: |
+          $(imageTag)
+          latest
+        arguments: '--platform linux/amd64'
+    
+    # 이미지 보안 스캔 (선택적)
+    - task: AzureCLI@2
+      displayName: 'Security scan (optional)'
+      inputs:
+        azureSubscription: $(azureSubscription)
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          echo "Security scanning can be added here"
+          echo "Image built: $(acrName).azurecr.io/$(imageName):$(imageTag)"
+      condition: false  # 비활성화됨
+
+# =============================================================================
+# Stage 3: Deploy to AKS
+# =============================================================================
+- stage: DeployToAKS
+  displayName: 'Deploy to AKS'
+  dependsOn: DockerBuildPush
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  jobs:
+  - deployment: DeployToProduction
+    displayName: 'Deploy to AKS Production'
+    environment: 'mini-nbss-production'
+    pool:
+      vmImage: $(vmImageName)
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          # 소스 체크아웃
+          - checkout: self
+            displayName: 'Checkout source code'
+          
+          # Azure CLI 로그인
+          - task: AzureCLI@2
+            displayName: 'Azure CLI Login'
+            inputs:
+              azureSubscription: $(azureSubscription)
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                echo "Logged in to Azure subscription: $(azureSubscription)"
+                az account show
+          
+          # AKS 자격증명 가져오기
+          - task: AzureCLI@2
+            displayName: 'Get AKS credentials'
+            inputs:
+              azureSubscription: $(azureSubscription)
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                az aks get-credentials --resource-group $(resourceGroup) --name $(aksCluster) --overwrite-existing
+                kubectl config current-context
+          
+          # ACR 시크릿 생성/업데이트
+          - task: AzureCLI@2
+            displayName: 'Create/Update ACR Secret'
+            inputs:
+              azureSubscription: $(azureSubscription)
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                # 네임스페이스 확인/생성
+                kubectl create namespace $(namespace) --dry-run=client -o yaml | kubectl apply -f -
+                
+                # ACR 자격증명 가져오기
+                ACR_USERNAME=$(az acr credential show --name $(acrName) --query username -o tsv)
+                ACR_PASSWORD=$(az acr credential show --name $(acrName) --query passwords[0].value -o tsv)
+                
+                # 기존 시크릿 삭제 (있는 경우)
+                kubectl delete secret acr-secret -n $(namespace) --ignore-not-found=true
+                
+                # 새 시크릿 생성
+                kubectl create secret docker-registry acr-secret \
+                  --docker-server=$(acrName).azurecr.io \
+                  --docker-username=$ACR_USERNAME \
+                  --docker-password=$ACR_PASSWORD \
+                  --docker-email=noreply@example.com \
+                  --namespace=$(namespace)
+                
+                echo "ACR secret created/updated successfully"
+          
+          # 이미지 태그 업데이트
+          - task: KubernetesManifest@0
+            displayName: 'Update image tag in manifests'
+            inputs:
+              action: 'bake'
+              renderType: 'kustomize'
+              kustomizationPath: $(manifestPath)
+              
+          # Kubernetes 매니페스트 배포
+          - task: KubernetesManifest@0
+            displayName: 'Deploy to Kubernetes'
+            inputs:
+              action: 'deploy'
+              kubernetesServiceConnection: 'mini-nbss-aks-connection'
+              namespace: $(namespace)
+              manifests: |
+                $(manifestPath)/namespace.yaml
+                $(manifestPath)/serviceaccount.yaml
+                $(manifestPath)/configmap.yaml
+                $(manifestPath)/deployment.yaml
+                $(manifestPath)/service.yaml
+                $(manifestPath)/ingress.yaml
+              containers: '$(acrName).azurecr.io/$(imageName):$(imageTag)'
+          
+          # 배포 상태 확인
+          - task: Kubernetes@1
+            displayName: 'Check deployment status'
+            inputs:
+              connectionType: 'Azure Resource Manager'
+              azureSubscriptionEndpoint: $(azureSubscription)
+              azureResourceGroup: $(resourceGroup)
+              kubernetesCluster: $(aksCluster)
+              namespace: $(namespace)
+              command: 'get'
+              arguments: 'deployment $(imageName) -o wide'
+          
+          # 헬스 체크
+          - task: AzureCLI@2
+            displayName: 'Health check'
+            inputs:
+              azureSubscription: $(azureSubscription)
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                echo "Waiting for deployment to be ready..."
+                kubectl rollout status deployment/$(imageName) -n $(namespace) --timeout=300s
+                
+                echo "Checking pod status..."
+                kubectl get pods -n $(namespace) -l app=$(imageName)
+                
+                echo "Testing health endpoint..."
+                POD_NAME=$(kubectl get pods -n $(namespace) -l app=$(imageName) -o jsonpath='{.items[0].metadata.name}')
+                if [ -n "$POD_NAME" ]; then
+                  kubectl wait --for=condition=Ready pod/$POD_NAME -n $(namespace) --timeout=120s
+                  kubectl exec -n $(namespace) $POD_NAME -- curl -f -s http://localhost:8080/actuator/health || echo "Health check failed"
+                fi
+
+# =============================================================================
+# Stage 4: Post-Deployment Tests (선택적)
+# =============================================================================
+- stage: PostDeploymentTests
+  displayName: 'Post-Deployment Tests'
+  dependsOn: DeployToAKS
+  condition: succeeded()
+  jobs:
+  - job: IntegrationTests
+    displayName: 'Integration Tests'
+    pool:
+      vmImage: $(vmImageName)
+    
+    steps:
+    # AKS 연결
+    - task: AzureCLI@2
+      displayName: 'Connect to AKS'
+      inputs:
+        azureSubscription: $(azureSubscription)
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          az aks get-credentials --resource-group $(resourceGroup) --name $(aksCluster) --overwrite-existing
+    
+    # 통합 테스트 실행
+    - task: AzureCLI@2
+      displayName: 'Run integration tests'
+      inputs:
+        azureSubscription: $(azureSubscription)
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          echo "Running post-deployment integration tests..."
+          
+          # 서비스 상태 확인
+          kubectl get service $(imageName) -n $(namespace)
+          
+          # Gateway 라우트 테스트 (포트 포워딩 사용)
+          kubectl port-forward -n $(namespace) svc/$(imageName) 8080:8080 &
+          PF_PID=$!
+          sleep 10
+          
+          # 헬스 체크
+          curl -f http://localhost:8080/actuator/health || exit 1
+          
+          # Gateway 라우트 확인
+          curl -f http://localhost:8080/actuator/gateway/routes || exit 1
+          
+          # 정리
+          kill $PF_PID
+          
+          echo "Integration tests completed successfully"

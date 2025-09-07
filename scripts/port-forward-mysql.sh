@@ -1,0 +1,1 @@
+kubectl port-forward --namespace mini-nbss-mysql svc/mysql 13306:3306

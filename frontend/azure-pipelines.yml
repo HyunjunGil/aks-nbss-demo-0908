@@ -1,0 +1,298 @@
+# Azure DevOps Pipeline for Vue.js Frontend
+# GitOps CI/CD Pipeline for mini-nbss Frontend Application
+
+trigger:
+  branches:
+    include:
+    - main
+    - develop
+  paths:
+    include:
+    - frontend/*
+    - gitops/k8s/frontend/*
+
+pr:
+  branches:
+    include:
+    - main
+    - develop
+  paths:
+    include:
+    - frontend/*
+    - gitops/k8s/frontend/*
+
+variables:
+  # Azure Configuration
+  azureSubscription: 'sub-az01-co001501-sbox-poc-144'
+  resourceGroup: 'rg-az01-co001501-sbox-poc-144'
+  aksCluster: 'aks-az01-sbox-poc-144'
+  acrName: 'acraz01sbox144'
+  acrLoginServer: 'acraz01sbox144.azurecr.io'
+  
+  # Application Configuration
+  imageName: 'frontend'
+  imageTag: '$(Build.BuildId)'
+  namespace: 'mini-nbss'
+  
+  # Build Configuration
+  nodeVersion: '18.x'
+  dockerBuildContext: 'frontend'
+  
+  # System Configuration
+  vmImageName: 'ubuntu-latest'
+
+stages:
+- stage: Build
+  displayName: 'Build and Test'
+  jobs:
+  - job: Build
+    displayName: 'Build Vue.js Application'
+    pool:
+      vmImage: $(vmImageName)
+    
+    steps:
+    - task: NodeTool@0
+      displayName: 'Install Node.js'
+      inputs:
+        versionSpec: $(nodeVersion)
+    
+    - script: |
+        cd frontend
+        npm config set strict-ssl false
+        npm config set registry https://registry.npmjs.org/
+        npm config set fetch-retry-mintimeout 20000
+        npm config set fetch-retry-maxtimeout 120000
+        rm -rf node_modules package-lock.json
+        npm install
+      displayName: 'Install Dependencies'
+    
+    - script: |
+        cd frontend
+        npm run lint
+      displayName: 'Run Linting'
+      continueOnError: true
+    
+    - script: |
+        cd frontend
+        export NODE_OPTIONS="--max-old-space-size=1024"
+        export NODE_ENV=production
+        npm run build
+      displayName: 'Build Application'
+    
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Build Artifacts'
+      inputs:
+        pathToPublish: 'frontend/dist'
+        artifactName: 'frontend-dist'
+        publishLocation: 'Container'
+    
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Docker Context'
+      inputs:
+        pathToPublish: 'frontend'
+        artifactName: 'docker-context'
+        publishLocation: 'Container'
+
+- stage: Docker
+  displayName: 'Docker Build and Push'
+  dependsOn: Build
+  condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), eq(variables['Build.SourceBranch'], 'refs/heads/develop')))
+  jobs:
+  - job: Docker
+    displayName: 'Build and Push Docker Image'
+    pool:
+      vmImage: $(vmImageName)
+    
+    steps:
+    - task: DownloadBuildArtifacts@0
+      displayName: 'Download Docker Context'
+      inputs:
+        artifactName: 'docker-context'
+        downloadPath: '$(System.ArtifactsDirectory)'
+    
+    - task: AzureCLI@2
+      displayName: 'Build and Push Docker Image'
+      inputs:
+        azureSubscription: $(azureSubscription)
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          # Login to ACR
+          az acr login --name $(acrName)
+          
+          # Build and push image
+          cd $(System.ArtifactsDirectory)/docker-context
+          docker build \
+            --platform linux/amd64 \
+            --tag $(acrLoginServer)/$(imageName):$(imageTag) \
+            --tag $(acrLoginServer)/$(imageName):latest \
+            --file Dockerfile \
+            --no-cache \
+            .
+          
+          # Push images
+          docker push $(acrLoginServer)/$(imageName):$(imageTag)
+          docker push $(acrLoginServer)/$(imageName):latest
+          
+          # Verify images
+          az acr repository show --name $(acrName) --image $(imageName):$(imageTag)
+          az acr repository show --name $(acrName) --image $(imageName):latest
+
+- stage: Deploy
+  displayName: 'Deploy to AKS'
+  dependsOn: Docker
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  jobs:
+  - deployment: Deploy
+    displayName: 'Deploy to AKS'
+    pool:
+      vmImage: $(vmImageName)
+    environment: 'mini-nbss-production'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: self
+          
+          - task: AzureCLI@2
+            displayName: 'Deploy to AKS'
+            inputs:
+              azureSubscription: $(azureSubscription)
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                # Get AKS credentials
+                az aks get-credentials --resource-group $(resourceGroup) --name $(aksCluster) --overwrite-existing
+                
+                # Create namespace if it doesn't exist
+                kubectl create namespace $(namespace) --dry-run=client -o yaml | kubectl apply -f -
+                
+                # Create ACR secret
+                ACR_USERNAME=$(az acr credential show --name $(acrName) --query username -o tsv)
+                ACR_PASSWORD=$(az acr credential show --name $(acrName) --query passwords[0].value -o tsv)
+                
+                kubectl create secret docker-registry acr-secret \
+                  --docker-server=$(acrLoginServer) \
+                  --docker-username=$ACR_USERNAME \
+                  --docker-password=$ACR_PASSWORD \
+                  --namespace=$(namespace) \
+                  --dry-run=client -o yaml | kubectl apply -f -
+                
+                # Update image tag in kustomization
+                cd gitops/k8s/frontend
+                
+                # Create a temporary kustomization with new image tag
+                cp kustomization.yaml kustomization.yaml.bak
+                
+                cat > kustomization-deploy.yaml << EOF
+                apiVersion: kustomize.config.k8s.io/v1beta1
+                kind: Kustomization
+                
+                metadata:
+                  name: frontend
+                  namespace: $(namespace)
+                
+                resources:
+                  - namespace.yaml
+                  - serviceaccount.yaml
+                  - configmap.yaml
+                  - deployment.yaml
+                  - service.yaml
+                  - ingress.yaml
+                
+                commonLabels:
+                  app.kubernetes.io/name: frontend
+                  app.kubernetes.io/part-of: mini-nbss-system
+                  app.kubernetes.io/version: "$(imageTag)"
+                
+                namePrefix: ""
+                namespace: $(namespace)
+                
+                images:
+                  - name: acraz01sbox144.azurecr.io/frontend
+                    newTag: $(imageTag)
+                EOF
+                
+                # Deploy using kustomize
+                kubectl apply -k . -f kustomization-deploy.yaml
+                
+                # Wait for deployment
+                kubectl rollout status deployment/frontend -n $(namespace) --timeout=300s
+                
+                # Verify deployment
+                kubectl get pods -l app=frontend -n $(namespace)
+                kubectl get services -l app=frontend -n $(namespace)
+                kubectl get ingress -l app=frontend -n $(namespace)
+                
+                # Test health endpoint
+                POD_NAME=$(kubectl get pods -l app=frontend -n $(namespace) -o jsonpath='{.items[0].metadata.name}')
+                kubectl exec -n $(namespace) $POD_NAME -- curl -f http://localhost/health
+
+- stage: Verify
+  displayName: 'Verify Deployment'
+  dependsOn: Deploy
+  condition: succeeded()
+  jobs:
+  - job: Verify
+    displayName: 'Verify Application'
+    pool:
+      vmImage: $(vmImageName)
+    
+    steps:
+    - task: AzureCLI@2
+      displayName: 'Verify Deployment'
+      inputs:
+        azureSubscription: $(azureSubscription)
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          # Get AKS credentials
+          az aks get-credentials --resource-group $(resourceGroup) --name $(aksCluster) --overwrite-existing
+          
+          # Wait for pods to be ready
+          kubectl wait --for=condition=ready pod -l app=frontend -n $(namespace) --timeout=300s
+          
+          # Check deployment status
+          kubectl get deployment frontend -n $(namespace)
+          kubectl describe deployment frontend -n $(namespace)
+          
+          # Check service endpoints
+          kubectl get endpoints frontend -n $(namespace)
+          
+          # Test internal connectivity
+          kubectl run test-pod --image=curlimages/curl --rm -i --restart=Never -n $(namespace) -- \
+            curl -f http://frontend.$(namespace).svc.cluster.local/health
+          
+          # Show access information
+          echo "=== Deployment Verification Complete ==="
+          echo "External URL: http://mini-nbss.20.249.154.255.nip.io/"
+          echo "Health Check: http://mini-nbss.20.249.154.255.nip.io/health"
+          echo "Internal Service: http://frontend.$(namespace).svc.cluster.local"
+
+# Cleanup job for failed deployments
+- stage: Cleanup
+  displayName: 'Cleanup on Failure'
+  dependsOn: Deploy
+  condition: failed()
+  jobs:
+  - job: Cleanup
+    displayName: 'Cleanup Failed Deployment'
+    pool:
+      vmImage: $(vmImageName)
+    
+    steps:
+    - task: AzureCLI@2
+      displayName: 'Cleanup Resources'
+      inputs:
+        azureSubscription: $(azureSubscription)
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          # Get AKS credentials
+          az aks get-credentials --resource-group $(resourceGroup) --name $(aksCluster) --overwrite-existing
+          
+          # Remove failed deployment
+          kubectl delete deployment frontend -n $(namespace) --ignore-not-found=true
+          
+          # Show remaining resources
+          kubectl get all -l app=frontend -n $(namespace)

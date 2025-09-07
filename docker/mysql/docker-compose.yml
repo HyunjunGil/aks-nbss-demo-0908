@@ -1,0 +1,27 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: mysql
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+      MYSQL_ROOT_PASSWORD: admin1234@
+      USR_PASSWORD: new1234!
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+      MYSQL_INITDB_SKIP_TZINFO: 1
+    ports:
+      - "3306:3306"
+    volumes:
+      # 호스트 경로 -> 컨테이너 데이터 디렉터리
+      - "../../data/mysql:/var/lib/mysql"
+      # MySQL 설정 파일
+      - "./my.cnf:/etc/mysql/conf.d/my.cnf:ro"
+      # 초기화 스크립트와 DDL 파일 (읽기전용)
+      - "./init:/docker-entrypoint-initdb.d:ro"
+      - "./init/ddl:/init/ddl:ro"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-padmin1234@"]
+      interval: 10s
+      timeout: 5s
+      retries: 10

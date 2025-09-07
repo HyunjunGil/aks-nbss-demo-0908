@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="%d{HH:mm:ss.SSS} [%t] %-5level %logger{36} - %msg%n"/>
+        </Console>
+    </Appenders>
+    <Loggers>
+        <Root level="info">
+            <AppenderRef ref="Console"/>
+        </Root>
+        
+        <!-- Spring Framework 로그 레벨 조정 -->
+        <Logger name="org.springframework" level="warn"/>
+        <Logger name="org.hibernate" level="warn"/>
+        <Logger name="org.apache.kafka" level="warn"/>
+        
+        <!-- 애플리케이션 로그는 info 레벨 -->
+        <Logger name="com.kt.mininbss.contract" level="info"/>
+    </Loggers>
+</Configuration>

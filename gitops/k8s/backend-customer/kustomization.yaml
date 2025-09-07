@@ -1,0 +1,41 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: backend-customer
+  namespace: mini-nbss
+
+# Resource files to include
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - secret.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+
+# Common labels applied to all resources
+commonLabels:
+  app.kubernetes.io/name: backend-customer
+  app.kubernetes.io/component: microservice
+  app.kubernetes.io/part-of: mini-nbss-platform
+  app.kubernetes.io/managed-by: kustomize
+
+# Namespace for all resources
+namespace: mini-nbss
+
+# Images to be replaced
+images:
+  - name: acraz01sbox144.azurecr.io/backend-customer
+    newTag: latest
+
+# Name prefix for resources (optional)
+# namePrefix: mini-nbss-
+
+# Configuration for generating names and labels
+generatorOptions:
+  disableNameSuffixHash: true
+  
+# Patches (if needed for environment-specific configurations)
+# patchesStrategicMerge: []
+# patchesJson6902: []

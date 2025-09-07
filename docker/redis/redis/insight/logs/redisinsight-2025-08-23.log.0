@@ -1,0 +1,9 @@
+8/23/2025, 12:14:21 PM | ERROR | LocalFeatureService | Unable to recalculate features flags | {
+  error: {
+    type: 'QueryFailedError',
+    message: 'SQLITE_READONLY: attempt to write a readonly database',
+    stack: undefined,
+    cause: undefined
+  },
+  data: [ { userId: '1', sessionId: '1' } ]
+}

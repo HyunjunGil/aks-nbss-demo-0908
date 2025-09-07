@@ -1,0 +1,69 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-order-config
+  namespace: mini-nbss
+  labels:
+    app: backend-order
+    app.kubernetes.io/name: backend-order
+    app.kubernetes.io/component: configmap
+    app.kubernetes.io/part-of: mini-nbss-platform
+    app.kubernetes.io/managed-by: kubectl
+data:
+  # Server Configuration
+  SERVER_PORT: "8083"
+  SERVER_SERVLET_CONTEXT_PATH: "/order"
+  
+  # Spring Application Configuration
+  SPRING_APPLICATION_NAME: "order-service"
+  
+  # Database Configuration - Cross-namespace FQDN
+  SPRING_DATASOURCE_URL: "jdbc:mysql://mysql.mini-nbss-mysql.svc.cluster.local:3306/mininbss3?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul"
+  SPRING_DATASOURCE_DRIVER_CLASS_NAME: "com.mysql.cj.jdbc.Driver"
+  
+  # JPA Configuration
+  SPRING_JPA_HIBERNATE_DDL_AUTO: "none"
+  SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: "org.hibernate.dialect.MySQL8Dialect"
+  SPRING_JPA_PROPERTIES_HIBERNATE_FORMAT_SQL: "true"
+  SPRING_JPA_PROPERTIES_HIBERNATE_SHOW_SQL: "false"
+  SPRING_JPA_SHOW_SQL: "false"
+  
+  # Kafka Configuration - Cross-namespace FQDN
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka.mini-nbss-kafka.svc.cluster.local:9092"
+  SPRING_KAFKA_PRODUCER_KEY_SERIALIZER: "org.apache.kafka.common.serialization.StringSerializer"
+  SPRING_KAFKA_PRODUCER_VALUE_SERIALIZER: "org.springframework.kafka.support.serializer.JsonSerializer"
+  SPRING_KAFKA_PRODUCER_PROPERTIES_SPRING_JSON_TRUSTED_PACKAGES: "*"
+  SPRING_KAFKA_CONSUMER_GROUP_ID: "order-service-group"
+  SPRING_KAFKA_CONSUMER_AUTO_OFFSET_RESET: "earliest"
+  SPRING_KAFKA_CONSUMER_KEY_DESERIALIZER: "org.apache.kafka.common.serialization.StringDeserializer"
+  SPRING_KAFKA_CONSUMER_VALUE_DESERIALIZER: "org.springframework.kafka.support.serializer.JsonDeserializer"
+  SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_TRUSTED_PACKAGES: "*"
+  
+  # Kafka Topics
+  KAFKA_TOPIC_ORDERS: "mininbss-orders-topic"
+  
+  # OAuth2 Configuration (disabled for educational purposes)
+  AUTH_ENABLED: "false"
+  AUTH_ISSUER_URI: "http://keycloak.mini-nbss-keycloak.svc.cluster.local:8080/realms/mininbss"
+  AUTH_JWK_SET_URI: "http://keycloak.mini-nbss-keycloak.svc.cluster.local:8080/realms/mininbss/protocol/openid-connect/certs"
+  
+  # Swagger/OpenAPI Configuration
+  SPRINGDOC_SWAGGER_UI_PATH: "/swagger-ui.html"
+  SPRINGDOC_SWAGGER_UI_OPERATIONS_SORTER: "method"
+  SPRINGDOC_API_DOCS_PATH: "/v3/api-docs"
+  SPRINGDOC_DEFAULT_CONSUMES_MEDIA_TYPE: "application/json"
+  SPRINGDOC_DEFAULT_PRODUCES_MEDIA_TYPE: "application/json"
+  
+  # Actuator Configuration - Enhanced for event-driven architecture
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,info,prometheus,metrics,kafka"
+  MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: "always"
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+  
+  # Logging Configuration
+  LOGGING_LEVEL_COM_KT_MININBSS_ORDER: "INFO"
+  LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY: "WARN"
+  LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: "WARN"
+  LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_KAFKA: "INFO"
+  
+  # JVM Options for JDK 17 compatibility
+  JAVA_OPTS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+UseG1GC -XX:+UseStringDeduplication -Djava.security.egd=file:/dev/./urandom"

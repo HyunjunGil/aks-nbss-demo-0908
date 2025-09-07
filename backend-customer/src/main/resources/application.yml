@@ -1,0 +1,66 @@
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: ${SERVER_SERVLET_CONTEXT_PATH:/customer}
+
+spring:
+  application:
+    name: ${SPRING_APPLICATION_NAME:customer-service}
+  
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/mininbss1?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul}
+    username: ${SPRING_DATASOURCE_USERNAME:usr1}
+    password: ${SPRING_DATASOURCE_PASSWORD:new1234!}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:none}
+    properties:
+      hibernate:
+        dialect: ${SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT:org.hibernate.dialect.MySQL8Dialect}
+        format_sql: ${SPRING_JPA_PROPERTIES_HIBERNATE_FORMAT_SQL:true}
+        show_sql: ${SPRING_JPA_PROPERTIES_HIBERNATE_SHOW_SQL:false}
+    show-sql: ${SPRING_JPA_SHOW_SQL:false}
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${AUTH_ISSUER_URI:http://localhost:8090/realms/mininbss}
+          jwk-set-uri: ${AUTH_JWK_SET_URI:http://localhost:8090/realms/mininbss/protocol/openid-connect/certs}
+
+# Swagger/OpenAPI 설정
+springdoc:
+  swagger-ui:
+    path: ${SPRINGDOC_SWAGGER_UI_PATH:/swagger-ui.html}
+    operations-sorter: ${SPRINGDOC_SWAGGER_UI_OPERATIONS_SORTER:method}
+  api-docs:
+    path: ${SPRINGDOC_API_DOCS_PATH:/v3/api-docs}
+  default-consumes-media-type: ${SPRINGDOC_DEFAULT_CONSUMES_MEDIA_TYPE:application/json}
+  default-produces-media-type: ${SPRINGDOC_DEFAULT_PRODUCES_MEDIA_TYPE:application/json}
+
+# Actuator 설정
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info}
+  endpoint:
+    health:
+      show-details: ${MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS:always}
+      probes:
+        enabled: ${MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED:true}
+
+# 인증 설정
+auth:
+  enabled: ${AUTH_ENABLED:false}  # 기본값: false (인증 비활성화)
+  issuer-uri: ${AUTH_ISSUER_URI:http://localhost:8090/realms/mininbss}
+  jwk-set-uri: ${AUTH_JWK_SET_URI:http://localhost:8090/realms/mininbss/protocol/openid-connect/certs}
+
+# 로깅 설정
+logging:
+  level:
+    com.kt.mininbss.customer: ${LOGGING_LEVEL_COM_KT_MININBSS_CUSTOMER:DEBUG}
+    org.springframework.security: ${LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY:DEBUG}
+    org.springframework.web: ${LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB:DEBUG}

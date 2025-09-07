@@ -1,0 +1,1 @@
+kubectl port-forward --namespace mini-nbss service/backend-customer 8081:8080
