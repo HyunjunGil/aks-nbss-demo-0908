@@ -271,13 +271,21 @@ stages:
                   app.kubernetes.io/managed-by=azure-pipelines \
                   --overwrite
           
-          - task: KubernetesManifest@0
-            displayName: 'Deploy to Kubernetes'
+          - task: AzureCLI@2
+            displayName: 'Deploy using GitOps Kustomize'
             inputs:
-              action: 'deploy'
-              namespace: $(namespace)
-              manifests: '$(System.ArtifactsDirectory)/contract-backend-artifacts/k8s/*.yaml'
-              containers: '$(acrName).azurecr.io/$(imageName):$(Build.BuildId)'
+              azureSubscription: $(azureSubscription)
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                # Copy K8s manifests to working directory
+                cp -r $(System.ArtifactsDirectory)/contract-backend-artifacts/k8s/* ./
+                
+                # Update image tag in kustomization.yaml
+                sed -i "s|newTag: latest|newTag: $(Build.BuildId)|g" kustomization.yaml
+                
+                # Deploy using kustomize
+                kubectl apply -k .
           
           - task: Kubernetes@1
             displayName: 'Wait for deployment rollout'

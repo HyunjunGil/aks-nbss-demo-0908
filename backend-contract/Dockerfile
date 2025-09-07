@@ -7,24 +7,29 @@
 # RUN mvn clean package -DskipTests
 
 # Stage 2: Runtime stage
-FROM eclipse-temurin:17-jre-alpine
+# Using Ubuntu-based image to avoid Alpine SSL issues
+FROM eclipse-temurin:17-jre-jammy
 
 # Metadata
 LABEL maintainer="KT Mini NBSS Team"
 LABEL description="Contract Backend Microservice"
 LABEL version="1.0.0"
 
-# Create non-root user for security
-RUN addgroup -g 1001 -S appgroup && \
-    adduser -u 1001 -S appuser -G appgroup
+# Create non-root user for security (Ubuntu syntax)
+RUN groupadd -g 1001 appgroup && \
+    useradd -u 1001 -g appgroup -m -s /bin/bash appuser
 
 # Set working directory
 WORKDIR /app
 
-# Install necessary packages and create directories
-RUN apk add --no-cache \
-    curl \
-    tzdata && \
+# Install necessary packages and create directories (Ubuntu syntax)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        curl \
+        tzdata \
+        ca-certificates && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* && \
     mkdir -p /app/logs && \
     chown -R appuser:appgroup /app
 

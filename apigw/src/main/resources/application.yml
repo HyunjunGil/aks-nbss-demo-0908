@@ -16,21 +16,29 @@ spring:
           uri: http://localhost:8081
           predicates:
             - Path=/customer/**
+          filters:
+            - RewritePath=/customer/(?<segment>.*), /customer/api/customer/$\{segment}
           
         - id: product-route
           uri: http://localhost:8082
           predicates:
             - Path=/product/**
+          filters:
+            - RewritePath=/product/(?<segment>.*), /product/api/product/$\{segment}
           
         - id: order-route
           uri: http://localhost:8083
           predicates:
             - Path=/order/**
+          filters:
+            - RewritePath=/order/(?<segment>.*), /order/api/order/$\{segment}
           
         - id: contract-route
           uri: http://localhost:8084
           predicates:
             - Path=/contract/**
+          filters:
+            - RewritePath=/contract/(?<segment>.*), /contract/api/contract/$\{segment}
   
   security:
     oauth2:

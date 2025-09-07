@@ -8,11 +8,11 @@ import type {
 } from '../types/customer'
 import { contractApi } from './contractApi'
 
-const API_BASE_URL = '/customer'
+const API_BASE_URL = '/api/customer'
 
 export const customerApi = {
   async searchCustomers(request: CustomerSearchRequest): Promise<CustomerSearchResponse> {
-    const response = await axios.post(`${API_BASE_URL}/api/customer/search/name`, request)
+    const response = await axios.post(`${API_BASE_URL}/search/name`, request)
     const customers = response.data
     
     // 각 고객에 대해 계약 정보를 가져와서 추가
@@ -32,7 +32,7 @@ export const customerApi = {
   },
 
   async createCustomer(request: CustomerCreateRequest): Promise<CustomerCreateResponse> {
-    const response = await axios.post(`${API_BASE_URL}/api/customer/create`, request)
+    const response = await axios.post(`${API_BASE_URL}/create`, request)
     return response.data
   }
 }

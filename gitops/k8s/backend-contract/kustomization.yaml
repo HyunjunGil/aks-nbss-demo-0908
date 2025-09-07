@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: backend-contract
+  namespace: mini-nbss
+
+resources:
+- namespace.yaml
+- serviceaccount.yaml
+- secret.yaml
+- configmap.yaml
+- deployment.yaml
+- service.yaml
+
+commonLabels:
+  app.kubernetes.io/part-of: mini-nbss
+  app.kubernetes.io/managed-by: kustomize
+
+images:
+- name: acraz01sbox144.azurecr.io/backend-contract
+  newTag: latest
+
+replicas:
+- name: backend-contract
+  count: 1

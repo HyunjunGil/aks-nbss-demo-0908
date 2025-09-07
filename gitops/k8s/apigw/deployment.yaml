@@ -79,6 +79,11 @@ spec:
             configMapKeyRef:
               name: apigw-config
               key: SPRING_CLOUD_GATEWAY_ROUTES_0_PREDICATES_0
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_0_FILTERS_0
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_0_FILTERS_0
         - name: SPRING_CLOUD_GATEWAY_ROUTES_1_ID
           valueFrom:
             configMapKeyRef:
@@ -94,6 +99,11 @@ spec:
             configMapKeyRef:
               name: apigw-config
               key: SPRING_CLOUD_GATEWAY_ROUTES_1_PREDICATES_0
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_1_FILTERS_0
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_1_FILTERS_0
         - name: SPRING_CLOUD_GATEWAY_ROUTES_2_ID
           valueFrom:
             configMapKeyRef:
@@ -109,6 +119,11 @@ spec:
             configMapKeyRef:
               name: apigw-config
               key: SPRING_CLOUD_GATEWAY_ROUTES_2_PREDICATES_0
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_2_FILTERS_0
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_2_FILTERS_0
         - name: SPRING_CLOUD_GATEWAY_ROUTES_3_ID
           valueFrom:
             configMapKeyRef:
@@ -124,6 +139,11 @@ spec:
             configMapKeyRef:
               name: apigw-config
               key: SPRING_CLOUD_GATEWAY_ROUTES_3_PREDICATES_0
+        - name: SPRING_CLOUD_GATEWAY_ROUTES_3_FILTERS_0
+          valueFrom:
+            configMapKeyRef:
+              name: apigw-config
+              key: SPRING_CLOUD_GATEWAY_ROUTES_3_FILTERS_0
         - name: AUTH_ENABLED
           valueFrom:
             configMapKeyRef:

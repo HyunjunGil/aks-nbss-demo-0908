@@ -24,9 +24,9 @@ spring:
     show-sql: ${SPRING_JPA_SHOW_SQL:false}
   
   kafka:
-    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:eh-az01-sbox-poc-144.servicebus.windows.net:9093}
     security:
-      protocol: ${SPRING_KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      protocol: ${SPRING_KAFKA_SECURITY_PROTOCOL:SASL_SSL}
     sasl:
       mechanism: ${SPRING_KAFKA_SASL_MECHANISM:PLAIN}
       jaas:
@@ -41,9 +41,12 @@ spring:
         spring.json.type.mapping: ${SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_TYPE_MAPPING:orderEvent:com.kt.mininbss.contract.order.payload.OrderEventPayload}
         spring.json.use.type.headers: ${SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_USE_TYPE_HEADERS:false}
         spring.json.value.default.type: ${SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_VALUE_DEFAULT_TYPE:com.kt.mininbss.contract.order.payload.OrderEventPayload}
+        security.protocol: ${SPRING_KAFKA_CONSUMER_PROPERTIES_SECURITY_PROTOCOL:SASL_SSL}
     producer:
       key-serializer: ${SPRING_KAFKA_PRODUCER_KEY_SERIALIZER:org.apache.kafka.common.serialization.StringSerializer}
       value-serializer: ${SPRING_KAFKA_PRODUCER_VALUE_SERIALIZER:org.springframework.kafka.support.serializer.JsonSerializer}
+      properties:
+        security.protocol: ${SPRING_KAFKA_PRODUCER_PROPERTIES_SECURITY_PROTOCOL:SASL_SSL}
 
 springdoc:
   swagger-ui:
@@ -58,7 +61,8 @@ management:
   endpoints:
     web:
       exposure:
-        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info}
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info,metrics}
+      base-path: ${MANAGEMENT_ENDPOINTS_WEB_BASE_PATH:/actuator}
   endpoint:
     health:
       show-details: ${MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS:always}
@@ -67,6 +71,10 @@ management:
   health:
     kafka:
       enabled: ${MANAGEMENT_HEALTH_KAFKA_ENABLED:false}
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
 
 # Keycloak 인증 설정 (토글 가능)
 auth:

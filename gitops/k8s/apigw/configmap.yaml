@@ -21,18 +21,22 @@ data:
   SPRING_CLOUD_GATEWAY_ROUTES_0_ID: "customer-route"
   SPRING_CLOUD_GATEWAY_ROUTES_0_URI: "http://backend-customer.mini-nbss.svc.cluster.local:8080"
   SPRING_CLOUD_GATEWAY_ROUTES_0_PREDICATES_0: "Path=/customer/**"
+  SPRING_CLOUD_GATEWAY_ROUTES_0_FILTERS_0: "RewritePath=/customer/(?<segment>.*), /customer/api/customer/$\\{segment}"
   
   SPRING_CLOUD_GATEWAY_ROUTES_1_ID: "product-route"
   SPRING_CLOUD_GATEWAY_ROUTES_1_URI: "http://backend-product.mini-nbss.svc.cluster.local:8080"
   SPRING_CLOUD_GATEWAY_ROUTES_1_PREDICATES_0: "Path=/product/**"
+  SPRING_CLOUD_GATEWAY_ROUTES_1_FILTERS_0: "RewritePath=/product/(?<segment>.*), /product/api/product/$\\{segment}"
   
   SPRING_CLOUD_GATEWAY_ROUTES_2_ID: "order-route"
   SPRING_CLOUD_GATEWAY_ROUTES_2_URI: "http://backend-order.mini-nbss.svc.cluster.local:8080"
   SPRING_CLOUD_GATEWAY_ROUTES_2_PREDICATES_0: "Path=/order/**"
+  SPRING_CLOUD_GATEWAY_ROUTES_2_FILTERS_0: "RewritePath=/order/(?<segment>.*), /order/api/order/$\\{segment}"
   
   SPRING_CLOUD_GATEWAY_ROUTES_3_ID: "contract-route"
   SPRING_CLOUD_GATEWAY_ROUTES_3_URI: "http://backend-contract.mini-nbss.svc.cluster.local:8080"
   SPRING_CLOUD_GATEWAY_ROUTES_3_PREDICATES_0: "Path=/contract/**"
+  SPRING_CLOUD_GATEWAY_ROUTES_3_FILTERS_0: "RewritePath=/contract/(?<segment>.*), /contract/api/contract/$\\{segment}"
   
   # OAuth2 Configuration (disabled for educational purposes)
   AUTH_ENABLED: "false"

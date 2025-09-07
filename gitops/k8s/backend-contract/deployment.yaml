@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-contract
+  namespace: mini-nbss
+  labels:
+    app: backend-contract
+    app.kubernetes.io/name: backend-contract
+    app.kubernetes.io/component: microservice
+    app.kubernetes.io/part-of: mini-nbss
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 1  # Educational purpose - minimal resources
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: backend-contract
+  template:
+    metadata:
+      labels:
+        app: backend-contract
+        app.kubernetes.io/name: backend-contract
+        app.kubernetes.io/component: microservice
+        app.kubernetes.io/part-of: mini-nbss
+        app.kubernetes.io/version: "1.0.0"
+    spec:
+      serviceAccountName: backend-contract
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+      - name: backend-contract
+        image: acraz01sbox144.azurecr.io/backend-contract:latest
+        imagePullPolicy: Always
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          runAsNonRoot: true
+          runAsUser: 1000
+          capabilities:
+            drop:
+            - ALL
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: JAVA_OPTS
+          valueFrom:
+            configMapKeyRef:
+              name: backend-contract-config
+              key: JAVA_OPTS
+        envFrom:
+        - configMapRef:
+            name: backend-contract-config
+        - secretRef:
+            name: backend-contract-secret
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "300m"
+          limits:
+            memory: "1Gi"
+            cpu: "600m"
+        livenessProbe:
+          httpGet:
+            path: /contract/actuator/health/liveness
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          timeoutSeconds: 10
+          successThreshold: 1
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /contract/actuator/health/readiness
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 3
+        startupProbe:
+          httpGet:
+            path: /contract/actuator/health
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 12  # Allow 2 minutes for startup
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: logs
+          mountPath: /app/logs
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: logs
+        emptyDir: {}
+      imagePullSecrets:
+      - name: acr-secret
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst

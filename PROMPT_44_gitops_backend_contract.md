@@ -45,8 +45,10 @@
 - **자격 증명**: `usr4` / `new1234!`
 - **스키마**: `contract` 테이블
 
-#### Kafka 메시징 (Consumer)
-- **서비스 URL**: `kafka.mini-nbss-kafka.svc.cluster.local:9092`
+#### Azure Event Hub 메시징 (Consumer)
+- **서비스 URL**: `eh-az01-sbox-poc-144.servicebus.windows.net:9093`
+- **보안 프로토콜**: `SASL_SSL`
+- **인증 방식**: `PLAIN`
 - **토픽**: `mininbss-orders-topic`
 - **Consumer Group**: `contract-service-group`
 - **역할**: 주문 이벤트 수신 및 계약 처리
@@ -97,10 +99,10 @@ kubectl create secret docker-registry acr-secret \
 ### 4. 크로스 네임스페이스 DNS 해결 🗄️
 **문제**: 네임스페이스 간 서비스 디스커버리 실패
 
-**해결책**: 전체 FQDN 사용
+**해결책**: 전체 FQDN 사용 (Event Hub의 경우 외부 URL 사용)
 ```yaml
 SPRING_DATASOURCE_URL: "jdbc:postgresql://postgresql.mini-nbss-postgresql.svc.cluster.local:5432/mininbss4"
-SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka.mini-nbss-kafka.svc.cluster.local:9092"
+SPRING_KAFKA_BOOTSTRAP_SERVERS: "eh-az01-sbox-poc-144.servicebus.windows.net:9093"
 ```
 
 ### 5. 헬스 체크 최적화 🏥
@@ -152,14 +154,26 @@ SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.postgresql.Driver"
 SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: "org.hibernate.dialect.PostgreSQLDialect"
 ```
 
-### 9. Kafka Consumer 설정 문제 📡
-**문제**: Kafka 메시지 역직렬화 및 Consumer Group 설정 오류
+### 9. Azure Event Hub 연결 문제 📡
+**문제**: Azure Event Hub SASL 인증 및 연결 설정 오류
 
-**해결책**: 상세한 Consumer 설정
+**해결책**: Event Hub 특화 설정
 ```yaml
-SPRING_KAFKA_CONSUMER_GROUP_ID: "contract-service-group"
-SPRING_KAFKA_CONSUMER_AUTO_OFFSET_RESET: "latest"
-SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_TRUSTED_PACKAGES: "*"
+SPRING_KAFKA_BOOTSTRAP_SERVERS: "eh-az01-sbox-poc-144.servicebus.windows.net:9093"
+SPRING_KAFKA_SECURITY_PROTOCOL: "SASL_SSL"
+SPRING_KAFKA_SASL_MECHANISM: "PLAIN"
+SPRING_KAFKA_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.plain.PlainLoginModule required username=\"$ConnectionString\" password=\"<Event-Hub-Connection-String>\";"
+```
+
+### 10. Event Hub 연결성 문제 🔗
+**문제**: AKS에서 Azure Event Hub로의 네트워크 연결 실패
+
+**해결책**: 
+1. **방화벽 설정 확인**: Event Hub 네임스페이스에서 AKS IP 대역 허용
+2. **아웃바운드 규칙**: AKS 서브넷에서 *.servicebus.windows.net:9093 허용
+3. **연결 테스트**: 제공된 연결성 테스트 스크립트 사용
+```bash
+./test-eventhub-connectivity.sh
 ```
 
 ---
@@ -176,6 +190,8 @@ SPRING_KAFKA_CONSUMER_PROPERTIES_SPRING_JSON_TRUSTED_PACKAGES: "*"
 | `deployment.yaml` | 메인 배포 | 분리된 헬스 프로브, Kafka Consumer |
 | `service.yaml` | ClusterIP 서비스 | 내부 통신 |
 | `kustomization.yaml` | Kustomize 설정 | 리소스 관리 |
+| `setup-eventhub-secret.sh` | Event Hub 설정 | 연결 문자열 시크릿 생성 |
+| `test-eventhub-connectivity.sh` | 연결성 테스트 | AKS-Event Hub 연결 확인 |
 | `README.md` | 운영 가이드 | 완전한 문서화 |
 
 ### CI/CD 스크립트 (`./backend-contract/`)
@@ -230,11 +246,17 @@ readinessProbe:
   failureThreshold: 3
 ```
 
-### Kafka Consumer 구성
+### Azure Event Hub Consumer 구성
 ```yaml
 spring:
   kafka:
-    bootstrap-servers: kafka.mini-nbss-kafka.svc.cluster.local:9092
+    bootstrap-servers: eh-az01-sbox-poc-144.servicebus.windows.net:9093
+    security:
+      protocol: SASL_SSL
+    sasl:
+      mechanism: PLAIN
+      jaas:
+        config: org.apache.kafka.common.security.plain.PlainLoginModule required username="$ConnectionString" password="<Event-Hub-Connection-String>";
     consumer:
       group-id: contract-service-group
       auto-offset-reset: latest
@@ -243,6 +265,7 @@ spring:
       properties:
         spring.json.trusted.packages: "*"
         spring.json.type.mapping: "orderEvent:com.kt.mininbss.contract.order.payload.OrderEventPayload"
+        security.protocol: SASL_SSL
 
 kafka:
   topics:
@@ -276,8 +299,14 @@ cd backend-contract
 # 2. ACR 시크릿 생성
 ./create-acr-secret.sh
 
-# 3. AKS에 배포
+# 3. Event Hub 연결 설정
 cd ../gitops/k8s/backend-contract
+./setup-eventhub-secret.sh
+
+# 4. Event Hub 연결성 테스트 (선택사항)
+./test-eventhub-connectivity.sh
+
+# 5. AKS에 배포
 ./deploy-to-aks.sh
 ```
 
@@ -286,8 +315,10 @@ cd ../gitops/k8s/backend-contract
 2. **Docker 빌드**: `--platform linux/amd64` (AKS 호환성을 위해 필수)
 3. **ACR 푸시**: Azure Container Registry에 이미지 업로드
 4. **시크릿 생성**: ACR 액세스 자격 증명
-5. **매니페스트 적용**: `kubectl apply -k .`
-6. **배포 검증**: 헬스 체크, PostgreSQL 연결, Kafka Consumer 상태 검증
+5. **Event Hub 설정**: 연결 문자열 시크릿 생성
+6. **연결성 테스트**: Azure Event Hub 네트워크 연결 확인
+7. **매니페스트 적용**: `kubectl apply -k .`
+8. **배포 검증**: 헬스 체크, PostgreSQL 연결, Event Hub Consumer 상태 검증
 
 ---
 
@@ -298,14 +329,16 @@ cd ../gitops/k8s/backend-contract
 - [ ] Liveness 프로브: `/contract/actuator/health/liveness`가 200 반환
 - [ ] Readiness 프로브: `/contract/actuator/health/readiness`가 200 반환
 - [ ] PostgreSQL 연결성: 헬스 체크에서 `UP` 표시
-- [ ] Kafka Consumer 연결성: mininbss-orders-topic 구독 확인
+- [ ] Azure Event Hub 연결성: mininbss-orders-topic 구독 확인
+- [ ] Event Hub 인증: SASL_SSL 연결 성공
 - [ ] Docker 이미지: ACR 푸시 성공
 - [ ] 이미지 풀 시크릿: `ImagePullBackOff` 오류 없음
 - [ ] 서비스 접근성: 내부 클러스터 통신
 - [ ] Swagger UI: `/contract/swagger-ui.html` 접근 가능
 - [ ] Contract CRUD API: 모든 엔드포인트 기능적
-- [ ] Kafka Consumer: 주문 이벤트 수신 확인
+- [ ] Event Hub Consumer: 주문 이벤트 수신 확인
 - [ ] Event Processing: 주문 이벤트 → 계약 생성 플로우 확인
+- [ ] 연결성 테스트: `test-eventhub-connectivity.sh` 성공
 
 ### 헬스 엔드포인트
 - **Liveness**: `http://backend-contract.mini-nbss.svc.cluster.local:8080/contract/actuator/health/liveness`
@@ -313,11 +346,13 @@ cd ../gitops/k8s/backend-contract
 - **Health**: `http://backend-contract.mini-nbss.svc.cluster.local:8080/contract/actuator/health`
 - **Swagger**: `http://backend-contract.mini-nbss.svc.cluster.local:8080/contract/swagger-ui.html`
 
-### Kafka Consumer 검증
-- **Bootstrap Servers**: `kafka.mini-nbss-kafka.svc.cluster.local:9092`
+### Azure Event Hub Consumer 검증
+- **Bootstrap Servers**: `eh-az01-sbox-poc-144.servicebus.windows.net:9093`
+- **Security Protocol**: `SASL_SSL` 인증 성공
 - **Topic**: `mininbss-orders-topic` 구독 및 메시지 수신
 - **Consumer Group**: `contract-service-group` 등록 확인
 - **Message Processing**: 주문 이벤트 처리 로그 확인
+- **Connectivity Test**: `./test-eventhub-connectivity.sh` 통과
 
 ### PostgreSQL 연결성 검증
 - **Database URL**: `postgresql.mini-nbss-postgresql.svc.cluster.local:5432/mininbss4`
@@ -429,7 +464,8 @@ Contract Service (Consumer):
 - 테스트용 포트 포워딩: `kubectl port-forward -n mini-nbss svc/backend-contract 8080:8080`
 - 리소스 모니터링: `kubectl top pods -n mini-nbss -l app=backend-contract`
 - PostgreSQL 연결 테스트: `kubectl exec -n mini-nbss-postgresql postgresql-0 -- psql -U usr4 -d mininbss4 -c "SELECT 1"`
-- Kafka Consumer 상태: `kubectl exec -n mini-nbss-kafka kafka-controller-0 -- kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group contract-service-group`
+- Event Hub Consumer 상태: Azure Portal에서 Consumer Group 모니터링 또는 애플리케이션 로그 확인
+- Event Hub 연결성 테스트: `./test-eventhub-connectivity.sh`
 
 ### 유용한 명령어
 ```bash
@@ -454,21 +490,28 @@ kubectl exec -n mini-nbss-kafka kafka-controller-0 -- kafka-consumer-groups.sh \
   --bootstrap-server localhost:9092 --list
 ```
 
-### Kafka Consumer 테스트 명령어
+### Azure Event Hub 테스트 명령어
 ```bash
-# Consumer Group 상태 확인
-kubectl exec -n mini-nbss-kafka kafka-controller-0 -- kafka-consumer-groups.sh \
-  --bootstrap-server localhost:9092 --describe --group contract-service-group
+# Event Hub 연결성 테스트
+./test-eventhub-connectivity.sh
 
-# 토픽 메시지 확인 (Consumer 관점)
-kubectl exec -n mini-nbss-kafka kafka-controller-0 -- kafka-console-consumer.sh \
-  --bootstrap-server localhost:9092 --topic mininbss-orders-topic \
-  --group contract-service-group --from-beginning
+# Event Hub Consumer 로그 확인
+kubectl logs -n mini-nbss -l app=backend-contract -f | grep -i event
 
-# 토픽 오프셋 리셋 (테스트용)
-kubectl exec -n mini-nbss-kafka kafka-controller-0 -- kafka-consumer-groups.sh \
-  --bootstrap-server localhost:9092 --group contract-service-group \
-  --reset-offsets --to-earliest --topic mininbss-orders-topic --execute
+# Event Hub 연결 문자열 시크릿 확인
+kubectl get secret backend-contract-secret -n mini-nbss -o yaml
+
+# Consumer Group 상태 (Azure Portal 또는 Azure CLI)
+az eventhubs consumergroup show \
+  --resource-group rg-az01-co001501-sbox-poc-144 \
+  --namespace-name eh-az01-sbox-poc-144 \
+  --eventhub-name mininbss-orders-topic \
+  --name contract-service-group
+
+# Event Hub 메트릭 확인 (Azure CLI)
+az monitor metrics list \
+  --resource /subscriptions/sub-az01-co001501-sbox-poc-144/resourceGroups/rg-az01-co001501-sbox-poc-144/providers/Microsoft.EventHub/namespaces/eh-az01-sbox-poc-144/eventhubs/mininbss-orders-topic \
+  --metric IncomingMessages,OutgoingMessages
 ```
 
 ### PostgreSQL 관리 명령어
