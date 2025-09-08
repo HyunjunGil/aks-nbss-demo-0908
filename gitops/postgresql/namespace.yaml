@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mini-nbss-postgresql
+  labels:
+    app.kubernetes.io/name: postgresql
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: mini-nbss-platform
+    app.kubernetes.io/managed-by: helm
+    environment: development
+  annotations:
+    description: "PostgreSQL database namespace for mini-nbss platform"
+    created-by: "mini-nbss-deployment-script"

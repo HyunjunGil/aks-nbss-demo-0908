@@ -1,0 +1,431 @@
+# PostgreSQL Helm Chart Values for Educational Use
+# Minimal resource configuration for Azure AKS
+
+# Global settings
+global:
+  storageClass: ""  # Use default storage class
+
+# PostgreSQL architecture
+architecture: standalone
+
+# Authentication
+auth:
+  postgresPassword: "postgres123!"  # PostgreSQL root password
+  database: "postgres"  # Default database for initialization
+  username: "postgres"  # Default superuser
+  password: "postgres123!"  # Default superuser password
+
+# Initialization scripts
+initdbScripts:
+  # Create databases and users
+  00-create-dbs-and-users.sql: |
+    -- mininbss4 DB/계정
+    CREATE ROLE usr4 LOGIN PASSWORD 'new1234!';
+    CREATE DATABASE mininbss4 OWNER usr4;
+    ALTER DATABASE mininbss4 SET timezone TO 'Asia/Seoul';
+    
+    -- keycloak DB/계정
+    CREATE ROLE keycloak LOGIN PASSWORD 'new1234!';
+    CREATE DATABASE keycloak OWNER keycloak;
+    ALTER DATABASE keycloak SET timezone TO 'Asia/Seoul';
+  
+  # Create contract tables in mininbss4 database
+  01-create-contract-tables.sql: |
+    -- Connect to mininbss4 database
+    \c mininbss4;
+    
+    -- Contract Backend MS PostgreSQL Database Schema
+    -- Database: mininbss4
+    -- User: usr4
+    
+    -- 계약 테이블
+    CREATE TABLE IF NOT EXISTS contracts (
+        id BIGSERIAL PRIMARY KEY,
+        contract_number VARCHAR(50) UNIQUE NOT NULL,
+        customer_id BIGINT NOT NULL,
+        product_id BIGINT NOT NULL,
+        contract_type VARCHAR(50) NOT NULL,
+        status VARCHAR(50) NOT NULL DEFAULT 'DRAFT',
+        contract_amount DECIMAL(10,2) NOT NULL,
+        start_date DATE NOT NULL,
+        end_date DATE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        created_by VARCHAR(100),
+        updated_by VARCHAR(100)
+    );
+    
+    -- 계약 상품 테이블
+    CREATE TABLE IF NOT EXISTS contract_items (
+        id BIGSERIAL PRIMARY KEY,
+        contract_id BIGINT NOT NULL,
+        product_id BIGINT NOT NULL,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        unit_price DECIMAL(10,2) NOT NULL,
+        total_price DECIMAL(10,2) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE
+    );
+    
+    -- 계약 상태 이력 테이블
+    CREATE TABLE IF NOT EXISTS contract_status_history (
+        id BIGSERIAL PRIMARY KEY,
+        contract_id BIGINT NOT NULL,
+        old_status VARCHAR(50),
+        new_status VARCHAR(50) NOT NULL,
+        changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        changed_by VARCHAR(100),
+        reason TEXT,
+        FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE
+    );
+    
+    -- 계약 결제 테이블
+    CREATE TABLE IF NOT EXISTS contract_payments (
+        id BIGSERIAL PRIMARY KEY,
+        contract_id BIGINT NOT NULL,
+        payment_amount DECIMAL(10,2) NOT NULL,
+        payment_date DATE NOT NULL,
+        payment_method VARCHAR(50),
+        payment_status VARCHAR(50) NOT NULL DEFAULT 'PENDING',
+        transaction_id VARCHAR(100),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE
+    );
+    
+    -- 계약 문서 테이블
+    CREATE TABLE IF NOT EXISTS contract_documents (
+        id BIGSERIAL PRIMARY KEY,
+        contract_id BIGINT NOT NULL,
+        document_type VARCHAR(50) NOT NULL,
+        document_name VARCHAR(255) NOT NULL,
+        file_path VARCHAR(500),
+        file_size BIGINT,
+        mime_type VARCHAR(100),
+        uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        uploaded_by VARCHAR(100),
+        FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE
+    );
+    
+    -- 인덱스 생성
+    CREATE INDEX IF NOT EXISTS idx_contracts_customer_id ON contracts(customer_id);
+    CREATE INDEX IF NOT EXISTS idx_contracts_product_id ON contracts(product_id);
+    CREATE INDEX IF NOT EXISTS idx_contracts_status ON contracts(status);
+    CREATE INDEX IF NOT EXISTS idx_contracts_contract_number ON contracts(contract_number);
+    CREATE INDEX IF NOT EXISTS idx_contract_items_contract_id ON contract_items(contract_id);
+    CREATE INDEX IF NOT EXISTS idx_contract_status_history_contract_id ON contract_status_history(contract_id);
+    CREATE INDEX IF NOT EXISTS idx_contract_payments_contract_id ON contract_payments(contract_id);
+    CREATE INDEX IF NOT EXISTS idx_contract_documents_contract_id ON contract_documents(contract_id);
+    
+    -- 뷰 생성
+    CREATE OR REPLACE VIEW contract_summary AS
+    SELECT 
+        c.id,
+        c.contract_number,
+        c.customer_id,
+        c.product_id,
+        c.contract_type,
+        c.status,
+        c.contract_amount,
+        c.start_date,
+        c.end_date,
+        c.created_at,
+        COUNT(ci.id) as item_count,
+        SUM(ci.total_price) as total_items_price
+    FROM contracts c
+    LEFT JOIN contract_items ci ON c.id = ci.contract_id
+    GROUP BY c.id, c.contract_number, c.customer_id, c.product_id, c.contract_type, c.status, c.contract_amount, c.start_date, c.end_date, c.created_at;
+    
+    -- 함수 생성
+    CREATE OR REPLACE FUNCTION update_contract_updated_at()
+    RETURNS TRIGGER AS $$
+    BEGIN
+        NEW.updated_at = CURRENT_TIMESTAMP;
+        RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql;
+    
+    -- 트리거 생성
+    CREATE TRIGGER trigger_update_contracts_updated_at
+        BEFORE UPDATE ON contracts
+        FOR EACH ROW
+        EXECUTE FUNCTION update_contract_updated_at();
+    
+    CREATE TRIGGER trigger_update_contract_items_updated_at
+        BEFORE UPDATE ON contract_items
+        FOR EACH ROW
+        EXECUTE FUNCTION update_contract_updated_at();
+    
+    CREATE TRIGGER trigger_update_contract_payments_updated_at
+        BEFORE UPDATE ON contract_payments
+        FOR EACH ROW
+        EXECUTE FUNCTION update_contract_updated_at();
+    
+    -- 권한 설정
+    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO usr4;
+    GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO usr4;
+    GRANT ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public TO usr4;
+  
+  # Insert sample data
+  02-insert-sample-data.sql: |
+    -- Connect to mininbss4 database
+    \c mininbss4;
+    
+    -- 샘플 데이터 삽입 (테스트용)
+    INSERT INTO contracts (contract_number, customer_id, product_id, contract_type, status, contract_amount, start_date, end_date, created_by) VALUES
+    ('CTR-2024-001', 1, 1, 'SERVICE', 'ACTIVE', 99.99, '2024-01-01', '2024-12-31', 'system'),
+    ('CTR-2024-002', 2, 2, 'PRODUCT', 'DRAFT', 199.99, '2024-01-15', '2024-12-31', 'system'),
+    ('CTR-2024-003', 3, 3, 'BUNDLE', 'ACTIVE', 299.99, '2024-02-01', '2024-12-31', 'system')
+    ON CONFLICT (contract_number) DO NOTHING;
+    
+    INSERT INTO contract_items (contract_id, product_id, quantity, unit_price, total_price) VALUES
+    (1, 1, 1, 99.99, 99.99),
+    (2, 2, 1, 199.99, 199.99),
+    (3, 3, 1, 299.99, 299.99)
+    ON CONFLICT DO NOTHING;
+
+# Primary configuration
+primary:
+  # Resource limits - minimal for education
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+  
+  # Persistence configuration
+  persistence:
+    enabled: true
+    storageClass: ""  # Use default storage class
+    size: 5Gi
+    accessModes:
+      - ReadWriteOnce
+  
+  # Service configuration
+  service:
+    type: ClusterIP
+    ports:
+      postgresql: 5432
+  
+  # PostgreSQL configuration
+  configuration: |
+    # PostgreSQL configuration for mini-nbss platform
+    max_connections = 100
+    shared_buffers = 128MB
+    effective_cache_size = 256MB
+    maintenance_work_mem = 64MB
+    checkpoint_completion_target = 0.9
+    wal_buffers = 16MB
+    default_statistics_target = 100
+    random_page_cost = 1.1
+    effective_io_concurrency = 200
+    work_mem = 4MB
+    min_wal_size = 1GB
+    max_wal_size = 4GB
+    
+    # Locale settings
+    lc_messages = 'en_US.utf8'
+    lc_monetary = 'en_US.utf8'
+    lc_numeric = 'en_US.utf8'
+    lc_time = 'en_US.utf8'
+    
+    # Timezone
+    timezone = 'Asia/Seoul'
+    
+    # Logging
+    log_destination = 'stderr'
+    logging_collector = on
+    log_directory = 'pg_log'
+    log_filename = 'postgresql-%Y-%m-%d_%H%M%S.log'
+    log_rotation_age = 1d
+    log_rotation_size = 100MB
+    log_min_duration_statement = 1000
+    log_line_prefix = '%t [%p]: [%l-1] user=%u,db=%d,app=%a,client=%h '
+    log_checkpoints = on
+    log_connections = on
+    log_disconnections = on
+    log_lock_waits = on
+    log_temp_files = -1
+    log_autovacuum_min_duration = 0
+    log_error_verbosity = default
+  
+  # Security context
+  securityContext:
+    enabled: true
+    fsGroup: 1001
+    runAsUser: 1001
+    runAsGroup: 1001
+    runAsNonRoot: true
+  
+  # Pod security context
+  podSecurityContext:
+    enabled: true
+    fsGroup: 1001
+    runAsUser: 1001
+    runAsGroup: 1001
+    runAsNonRoot: true
+  
+  # Liveness and readiness probes
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+    successThreshold: 1
+  
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+    successThreshold: 1
+  
+  # Startup probe
+  startupProbe:
+    enabled: true
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 12
+    successThreshold: 1
+
+# Read replica configuration (disabled for standalone)
+readReplicas:
+  replicaCount: 0
+
+# Metrics configuration (disabled for minimal setup)
+metrics:
+  enabled: false
+
+# Network Policy (disabled for simplicity)
+networkPolicy:
+  enabled: false
+
+# Pod Security Policy (disabled for simplicity)
+podSecurityPolicy:
+  enabled: false
+
+# Service Account
+serviceAccount:
+  create: true
+  name: ""
+
+# Sysctls (disabled for minimal setup)
+sysctls:
+  enabled: false
+
+# Common labels
+commonLabels:
+  app.kubernetes.io/part-of: mini-nbss
+  app.kubernetes.io/component: postgresql
+  environment: development
+
+# Pod labels
+podLabels:
+  app.kubernetes.io/part-of: mini-nbss
+  app.kubernetes.io/component: postgresql
+  environment: development
+
+# Service labels
+serviceLabels:
+  app.kubernetes.io/part-of: mini-nbss
+  app.kubernetes.io/component: postgresql
+  environment: development
+
+# Ingress (disabled for internal access only)
+ingress:
+  enabled: false
+
+# External access (disabled for internal access only)
+externalAccess:
+  enabled: false
+
+# RBAC configuration
+rbac:
+  create: true
+
+# Pod disruption budget (disabled for single replica setup)
+podDisruptionBudget:
+  enabled: false
+
+# Horizontal Pod Autoscaler (disabled for single replica setup)
+autoscaling:
+  enabled: false
+
+# Volume permissions init container
+volumePermissions:
+  enabled: true
+  securityContext:
+    runAsUser: 0
+    runAsGroup: 0
+    fsGroup: 1001
+
+# Update strategy
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
+
+# Termination grace period
+terminationGracePeriodSeconds: 30
+
+# Node affinity and tolerations
+nodeAffinity: {}
+tolerations: []
+
+# Pod annotations
+podAnnotations:
+  prometheus.io/scrape: "false"
+  prometheus.io/port: "9187"
+  prometheus.io/path: "/metrics"
+
+# Service annotations
+serviceAnnotations: {}
+
+# PVC annotations
+pvcAnnotations: {}
+
+# Secret annotations
+secretAnnotations: {}
+
+# ConfigMap annotations
+configMapAnnotations: {}
+
+# Service monitor for Prometheus (disabled)
+serviceMonitor:
+  enabled: false
+
+# Pod monitor for Prometheus (disabled)
+podMonitor:
+  enabled: false
+
+# Grafana dashboard (disabled)
+grafanaDashboard:
+  enabled: false
+
+# LDAP configuration (disabled)
+ldap:
+  enabled: false
+
+# TLS configuration (disabled for simplicity)
+tls:
+  enabled: false
+
+# Backup configuration (disabled for minimal setup)
+backup:
+  enabled: false
+
+# Monitoring configuration (disabled for minimal setup)
+monitoring:
+  enabled: false
+
+# Pgpool configuration (disabled for standalone)
+pgpool:
+  enabled: false
+
